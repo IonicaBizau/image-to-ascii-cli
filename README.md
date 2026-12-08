@@ -29,12 +29,19 @@ $ image-to-ascii --help
 Usage: image-to-ascii-cli [options]
 
 Options:
-  -i, --img <path>  Image path
-  -h, --help        Displays this help.
-  -v, --version     Displays version information.
+  -i, --img <path>          Image path
+  -w, --width <width>       The width of the result, in characters (e.g. 80)
+                            or as a percentage of the terminal width (e.g.
+                            50%).
+  -b, --background <color>  The background color used for transparent pixels,
+                            as hex (e.g. #000000) or r,g,b (e.g. 0,0,0).
+  -h, --help                Displays this help.
+  -v, --version             Displays version information.
 
 Examples:
   image-to-ascii -i path/to/some/image.png
+  image-to-ascii -i path/to/some/image.png -w 80
+  image-to-ascii -i path/to/some/image.png -b '#000000'
 ```
 
 ## :memo: Documentation

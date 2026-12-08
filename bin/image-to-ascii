@@ -1,5 +1,16 @@
 #!/usr/bin/env node
 
+// Use 24-bit colors in true color terminals. The color support is detected
+// (via supports-color) when the color modules are loaded, so the flag has to
+// be added before requiring the dependencies.
+var trueColorFlag = null;
+if (process.stdout.isTTY
+    && (/^(truecolor|24bit)$/i.test(process.env.COLORTERM || "")
+        || /(24bit|truecolor|direct)/i.test(process.env.TERM || ""))) {
+    trueColorFlag = "--color=truecolor";
+    process.argv.push(trueColorFlag);
+}
+
 // Dependencies
 var ImageToAscii = require("image-to-ascii")
   , Abs = require("abs")
@@ -9,25 +20,81 @@ var ImageToAscii = require("image-to-ascii")
   , IsThere = require("is-there")
   ;
 
+// Remove the flag so the argument parser does not complain about it
+if (trueColorFlag) {
+    process.argv.splice(process.argv.lastIndexOf(trueColorFlag), 1);
+}
+
 // Parse the command line arguments
 var imgOpt = new CLP.Option(["i", "img"], "Image path", "path")
+  , widthOpt = new CLP.Option(["w", "width"], "The width of the result, in characters (e.g. 80) or as a percentage of the terminal width (e.g. 50%).", "width")
+  , bgOpt = new CLP.Option(["b", "background"], "The background color used for transparent pixels, as hex (e.g. #000000) or r,g,b (e.g. 0,0,0).", "color")
   , parser = new CLP({
         name: "CLI Image Viwer"
       , version: Package.version
       , exe: Package.name
       , examples: [
             "image-to-ascii -i path/to/some/image.png"
+          , "image-to-ascii -i path/to/some/image.png -w 80"
+          , "image-to-ascii -i path/to/some/image.png -b '#000000'"
         ]
       , docs_url: Package.homapage
       , process: true
     }, [
         imgOpt
+      , widthOpt
+      , bgOpt
     ])
-  , options = null
+  , options = {}
   ;
 
 if (!imgOpt.is_provided) {
     return console.log(parser.displayHelp());
+}
+
+if (widthOpt.is_provided) {
+    var widthMatch = /^(\d+(?:\.\d+)?)(%?)$/.exec(String(widthOpt.value).trim())
+      , charWidth = 1 / ImageToAscii.defaults.size_options.px_size.width
+      , width = null
+      ;
+
+    if (widthMatch) {
+        width = parseFloat(widthMatch[1]);
+        if (widthMatch[2]) {
+            width = width / 100 * (process.stdout.columns || 80);
+        }
+        width = Math.round(width);
+    }
+
+    if (!width) {
+        return Logger.log(new Error("Invalid width. Use a positive number (e.g. 80) or a percentage (e.g. 50%)."));
+    }
+
+    // The image-to-ascii size is expressed in pixels, each pixel being
+    // rendered using multiple characters
+    options.size = { width: width * charWidth };
+    options.size_options = { fit_screen: false };
+}
+
+if (bgOpt.is_provided) {
+    var bg = String(bgOpt.value).trim()
+      , bgMatch = null
+      , rgb = null
+      ;
+
+    if ((bgMatch = /^#?([\da-f])([\da-f])([\da-f])$/i.exec(bg))) {
+        rgb = bgMatch.slice(1).map(function (c) { return parseInt(c + c, 16); });
+    } else if ((bgMatch = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(bg))) {
+        rgb = bgMatch.slice(1).map(function (c) { return parseInt(c, 16); });
+    } else if ((bgMatch = /^(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$/.exec(bg))) {
+        rgb = bgMatch.slice(1).map(Number);
+    }
+
+    if (!rgb || rgb.some(function (c) { return c > 255; })) {
+        return Logger.log(new Error("Invalid background color. Use hex (e.g. #000000) or r,g,b (e.g. 0,0,0)."));
+    }
+
+    options.px_background = { r: rgb[0], g: rgb[1], b: rgb[2] };
 }
 
 if (!/^https?:\/\//.test(imgOpt.value)) {
@@ -37,7 +104,7 @@ if (!/^https?:\/\//.test(imgOpt.value)) {
     }
 }
 
-ImageToAscii(imgOpt.value, function(err, converted) {
+ImageToAscii(imgOpt.value, options, function(err, converted) {
     if (err) { return Logger.log(err, "error"); }
     console.log(converted);
 });
