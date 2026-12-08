@@ -44,10 +44,6 @@ Examples:
   image-to-ascii -i path/to/some/image.png -b '#000000'
 ```
 
-## :memo: Documentation
-
-For the full API reference, see the [DOCUMENTATION.md][docs] file.
-
 ## :question: Get Help
 
 There are a few ways to get help:
